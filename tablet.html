@@ -201,6 +201,8 @@ html[data-theme="light"] .status-box.wait { color: #78350f; background: rgba(245
 html[data-theme="light"] .status-box.err,
 html[data-theme="light"] .stop-box { color: #7f1d1d; background: rgba(239, 68, 68, 0.16); }
 html[data-theme="light"] .field-error { color: #b91c1c; }
+
+.order-actions .pickup-input { flex: 1 1 100%; }
 </style>
 </head>
 <body>
@@ -647,7 +649,19 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
     window.location.href = `rawbt:${encodeURIComponent(buildReceipt(order))}`;
   }
 
-  
+  const pickupDrafts = new Map(); // keeps typed text across re-renders
+
+  /**
+   * Build the pickup message for a delay starting now.
+   *
+   * @param {number} minutes - Minutes until the order is ready.
+   * @returns {string} Message for the customer.
+   */
+  function pickupMessage(minutes) {
+    const time = new Date(Date.now() + minutes * 60000)
+      .toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    return `Ihre Bestellung kann in ${minutes} Minuten, also um ${time} Uhr, abgeholt werden.`;
+  }
   function renderOrders(orders) {
     if (!orders.length) {
       ordersList.innerHTML = '<div class="order-item">Keine Bestellungen für diesen Filter vorhanden.</div>';
@@ -670,7 +684,10 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
           ${o.abholzeit ? `<div><strong>Bestätigte Abholzeit:</strong> ${escapeHtml(o.abholzeit)}</div>` : ""}
 
           <div class="order-actions">
-            <input type="text" class="pickup-input" placeholder="Abholzeit (z. B. 18:45)" value="${escapeHtml(o.abholzeit || "")}">
+            <button type="button" class="btn ghost" data-minutes="10">10 min</button>
+            <button type="button" class="btn ghost" data-minutes="15">15 min</button>
+            <button type="button" class="btn ghost" data-minutes="20">20 min</button>
+            <input type="text" class="pickup-input" placeholder="Nachricht zur Abholzeit" value="${escapeHtml(pickupDrafts.get(o.id) ?? o.abholzeit ?? "")}">
             <button type="button" class="btn-accept" data-action="accept">Annehmen</button>
             <button type="button" class="btn-ready" data-action="ready">Abholbereit</button>
             <button type="button" class="btn-reject" data-action="reject">Ablehnen</button>
@@ -691,7 +708,15 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
       function setButtonsLocked(locked) {
         actionButtons.forEach((b) => { b.disabled = locked; });
       }
-
+      
+      pickupInput.addEventListener("input", () => pickupDrafts.set(id, pickupInput.value));
+      card.querySelectorAll("[data-minutes]").forEach((button) => {
+        button.addEventListener("click", () => {
+          pickupInput.value = pickupMessage(Number(button.dataset.minutes));
+          pickupDrafts.set(id, pickupInput.value);
+        });
+      });
+      
       card.querySelector('[data-action="print"]').addEventListener("click", () => {
         const order = orders.find((o) => o.id === id);
         if (order) printOrder(order);
