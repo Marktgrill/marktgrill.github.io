@@ -249,6 +249,7 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
         <div class="stat-label">Abgelehnt</div>
         <div class="stat-value" id="stat-rejected" style="color: #f87171;">0</div>
       </div>
+      <button type="button" class="btn ghost" data-action="print">Drucken</button>
     </div>
 
     <div class="filter-bar">
@@ -537,6 +538,71 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
     });
   }
 
+
+
+  const LINE_WIDTH = 48; // characters per line on 80 mm paper
+  const DIVIDER = "-".repeat(LINE_WIDTH);
+
+  /**
+   * Wrap text to the receipt width and strip control characters.
+   *
+   * @param {string} text - Raw text, may contain line breaks.
+   * @returns {string} Wrapped text.
+   */
+  function wrapText(text) {
+    const clean = String(text)
+      .replaceAll("€", "EUR")
+      .replace(/[\x00-\x09\x0B-\x1F\x7F]/g, " ");
+
+    return clean.split("\n").map((paragraph) => {
+      const lines = [""];
+      for (const word of paragraph.split(" ")) {
+        const last = lines[lines.length - 1];
+        const candidate = last ? `${last} ${word}` : word;
+        if (candidate.length <= LINE_WIDTH || !last) {
+          lines[lines.length - 1] = candidate;
+        } else {
+          lines.push(word);
+        }
+      }
+      return lines.join("\n");
+    }).join("\n");
+  }
+
+  /**
+   * Build the plain-text receipt for one order.
+   *
+   * @param {object} order - Firestore order document including its id.
+   * @returns {string} Receipt text.
+   */
+  function buildReceipt(order) {
+    const date = toDateObj(order.created_at);
+    return [
+      "MARKTGRILL ENNIGERLOH",
+      DIVIDER,
+      `Bestellung #${order.id.slice(0, 5).toUpperCase()}`,
+      date ? date.toLocaleString("de-DE") : "",
+      wrapText(`Kunde: ${order.kunde_name || "Gast"}`),
+      wrapText(`Abholzeit: ${order.abholzeit || order.abholwunsch || "-"}`),
+      DIVIDER,
+      wrapText(order.artikel || ""),
+      order.hinweis ? wrapText(`Hinweis: ${order.hinweis}`) : "",
+      DIVIDER,
+      wrapText(`GESAMT: ${order.gesamtpreis || "-"}`),
+      "\n\n\n"
+    ].filter(Boolean).join("\n");
+  }
+
+  /**
+   * Send one order to the RawBT app.
+   *
+   * @param {object} order - Firestore order document including its id.
+   */
+  function printOrder(order) {
+    window.location.href = `rawbt:${encodeURIComponent(buildReceipt(order))}`;
+  }
+
+  
   function renderOrders(orders) {
     if (!orders.length) {
       ordersList.innerHTML = '<div class="order-item">Keine Bestellungen für diesen Filter vorhanden.</div>';
