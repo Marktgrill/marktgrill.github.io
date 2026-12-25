@@ -588,7 +588,7 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
         statusBox.innerHTML = `<strong>Bestellung #${shortCode} eingegangen!</strong><br>Wir prüfen deine Bestellung gerade im Marktgrill. Bitte bleibe auf dieser Seite oder warte auf unsere E-Mail.`;
       } else if (data.status === "angenommen") {
         statusBox.className = "status-box ok";
-        statusBox.innerHTML = `<strong>Bestellung #${shortCode} angenommen!</strong><br>Voraussichtliche Abholzeit: <strong>${safeEsc(data.abholzeit || "schnellstmöglich")}</strong>.`;
+        statusBox.innerHTML = `<strong>Bestellung #${shortCode} angenommen!</strong><br>${safeEsc(data.abholzeit || "Ihre Bestellung wird schnellstmöglich zubereitet.")}`;
       } else if (data.status === "abholbereit") {
         statusBox.className = "status-box ok";
         statusBox.innerHTML = `<strong>Bestellung #${shortCode} ist jetzt abholbereit!</strong><br>Du kannst sie jetzt direkt im Marktgrill Ennigerloh abholen.`;
