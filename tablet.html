@@ -725,7 +725,7 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
       card.querySelector('[data-action="accept"]').addEventListener("click", async () => {
         setButtonsLocked(true);
         try {
-          const abholzeit = pickupInput.value.trim() || "schnellstmöglich";
+          const abholzeit = pickupInput.value.trim() || "Ihre Bestellung wird schnellstmöglich zubereitet.";
           await updateDoc(doc(db, "bestellungen", id), {
             status: "angenommen",
             abholzeit
