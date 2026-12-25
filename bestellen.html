@@ -303,8 +303,17 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
           </div>
 
           <div class="field">
-            <label for="abholwunsch">Wunsch-Abholzeit (optional)</label>
-            <input id="abholwunsch" type="time">
+            <label for="abholwunsch">Wann möchtest du abholen?</label>
+            <select id="abholwunsch" class="variant-select" style="width: 100%; padding: 12px 14px;">
+              <option value="10" selected>In 10 Minuten</option>
+              <option value="15">In 15 Minuten</option>
+              <option value="20">In 20 Minuten</option>
+              <option value="30">In 30 Minuten</option>
+              <option value="45">In 45 Minuten</option>
+              <option value="60">In 1 Stunde</option>
+              <option value="90">In 1,5 Stunden</option>
+              <option value="120">In 2 Stunden</option>
+            </select>
           </div>
 
           <button type="submit" id="submit-btn" class="btn" disabled>
@@ -630,7 +639,8 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
       const docRef = await addDoc(collection(db, "bestellungen"), {
         kunde_name: nameInput.value.trim(),
         kunde_kontakt: emailInput.value.trim().toLowerCase(),
-        abholwunsch: zeitInput.value.trim(),
+        abholwunsch: new Date(Date.now() + Number(zeitInput.value) * 60000)
+          .toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }),
         artikel: summaryLines.join(" | "),
         positionen: itemsArray,
         gesamtpreis: formatEuro(sum),
