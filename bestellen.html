@@ -146,6 +146,16 @@
     margin-top: 4px;
     min-height: 1.1em;
   }
+  .pickup-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pickup-row select {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 1.15rem;
+  }
   #submit-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
@@ -303,17 +313,13 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
           </div>
 
           <div class="field">
-            <label for="abholwunsch">Wann möchtest du abholen?</label>
-            <select id="abholwunsch" class="variant-select" style="width: 100%; padding: 12px 14px;">
-              <option value="10" selected>In 10 Minuten</option>
-              <option value="15">In 15 Minuten</option>
-              <option value="20">In 20 Minuten</option>
-              <option value="30">In 30 Minuten</option>
-              <option value="45">In 45 Minuten</option>
-              <option value="60">In 1 Stunde</option>
-              <option value="90">In 1,5 Stunden</option>
-              <option value="120">In 2 Stunden</option>
-            </select>
+            <label for="pickup-hour">Abholzeit (frühestens in 10 Minuten)</label>
+            <div class="pickup-row">
+              <select id="pickup-hour" class="variant-select" aria-label="Stunde"></select>
+              <strong>:</strong>
+              <select id="pickup-minute" class="variant-select" aria-label="Minute"></select>
+              <span>Uhr</span>
+            </div>
           </div>
 
           <button type="submit" id="submit-btn" class="btn" disabled>
@@ -368,7 +374,8 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
 
   const nameInput = document.getElementById("kunde-name");
   const emailInput = document.getElementById("kunde-email");
-  const zeitInput = document.getElementById("abholwunsch");
+  const hourSelect = document.getElementById("pickup-hour");
+  const minuteSelect = document.getElementById("pickup-minute");
 
   const errName = document.getElementById("err-name");
   const errEmail = document.getElementById("err-email");
@@ -379,6 +386,48 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
     typeof window.esc === "function"
       ? window.esc(str)
       : String(str).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+  // Abholzeit: Stunde und Minute, frühestens in 10 Minuten
+  const MIN_LEAD_MINUTES = 10;
+  let pickupTouched = false;
+
+  /**
+   * Fill both selects without offering times earlier than the minimum lead.
+   *
+   * @returns {string} Selected pickup time as HH:MM.
+   */
+  function fillPickup() {
+    const min = new Date(Math.ceil((Date.now() + MIN_LEAD_MINUTES * 60000) / 60000) * 60000);
+    const pad = (n) => String(n).padStart(2, "0");
+    const options = (from, to) => Array.from(
+      { length: to - from + 1 },
+      (_, i) => `<option value="${from + i}">${pad(from + i)}</option>`
+    ).join("");
+
+    let hour = pickupTouched ? Number(hourSelect.value) : min.getHours();
+    let minute = pickupTouched ? Number(minuteSelect.value) : min.getMinutes();
+    hour = Math.max(hour, min.getHours());
+    const firstMinute = hour === min.getHours() ? min.getMinutes() : 0;
+    minute = Math.max(minute, firstMinute);
+
+    hourSelect.innerHTML = options(min.getHours(), 23);
+    minuteSelect.innerHTML = options(firstMinute, 59);
+    hourSelect.value = String(hour);
+    minuteSelect.value = String(minute);
+    return `${pad(hour)}:${pad(minute)}`;
+  }
+
+  [hourSelect, minuteSelect].forEach((select) => {
+    select.addEventListener("change", () => {
+      pickupTouched = true;
+      fillPickup();
+    });
+  });
+  fillPickup();
+  setInterval(() => {
+    // Offene Auswahl nicht unter dem Finger neu aufbauen
+    if (![hourSelect, minuteSelect].includes(document.activeElement)) fillPickup();
+  }, 15000);
 
   // Zerlegt z. B. "klein 8,00 € / groß 10,00 €" oder "8,50 €" in auswählbare Varianten
   function parsePriceOptions(priceStr = "") {
@@ -639,8 +688,7 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
       const docRef = await addDoc(collection(db, "bestellungen"), {
         kunde_name: nameInput.value.trim(),
         kunde_kontakt: emailInput.value.trim().toLowerCase(),
-        abholwunsch: new Date(Date.now() + Number(zeitInput.value) * 60000)
-          .toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }),
+        abholwunsch: fillPickup(),
         artikel: summaryLines.join(" | "),
         positionen: itemsArray,
         gesamtpreis: formatEuro(sum),
@@ -655,6 +703,8 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
       updateDishBadges();
       renderCart();
       form.reset();
+      pickupTouched = false;
+      fillPickup();
       validateForm(false);
       trackOrder(docRef.id, shortCode);
     } catch (err) {
