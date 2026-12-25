@@ -249,7 +249,6 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
         <div class="stat-label">Abgelehnt</div>
         <div class="stat-value" id="stat-rejected" style="color: #f87171;">0</div>
       </div>
-      <button type="button" class="btn ghost" data-action="print">Drucken</button>
     </div>
 
     <div class="filter-bar">
@@ -569,6 +568,49 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
     }).join("\n");
   }
 
+    /**
+   * Put a label on the left and a price on the right of a line.
+   *
+   * @param {string} left - Label text.
+   * @param {string} right - Price text.
+   * @returns {string} One or more receipt lines.
+   */
+  function twoColumns(left, right) {
+    const label = wrapText(left);
+    const price = wrapText(right);
+    const gap = LINE_WIDTH - label.length - price.length;
+    if (!label.includes("\n") && gap > 0) {
+      return label + " ".repeat(gap) + price;
+    }
+    return `${label}\n${price.padStart(LINE_WIDTH)}`;
+  }
+
+  /**
+   * Format a number as a euro amount.
+   *
+   * @param {number} value - Amount in euros.
+   * @returns {string} Formatted amount.
+   */
+  function euro(value) {
+    return `${value.toFixed(2).replace(".", ",")} EUR`;
+  }
+
+  /**
+   * Format one order position including variant, note and prices.
+   *
+   * @param {object} item - Entry of order.positionen.
+   * @returns {string} Receipt lines.
+   */
+  function formatItem(item) {
+    const variant = item.variant ? ` (${item.variant})` : "";
+    const known = typeof item.unitPrice === "number";
+    const total = known ? euro(item.unitPrice * item.qty) : "auf Anfrage";
+    const lines = [twoColumns(`${item.qty}x ${item.name}${variant}`, total)];
+    if (known) lines.push(`   Einzelpreis: ${euro(item.unitPrice)}`);
+    if (item.note) lines.push(wrapText(`   Extra: ${item.note}`));
+    return lines.join("\n");
+  }
+
   /**
    * Build the plain-text receipt for one order.
    *
@@ -577,6 +619,10 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
    */
   function buildReceipt(order) {
     const date = toDateObj(order.created_at);
+    const items = order.positionen?.length
+      ? order.positionen.map(formatItem).join("\n\n")
+      : wrapText(order.artikel || "");
+
     return [
       "MARKTGRILL ENNIGERLOH",
       DIVIDER,
@@ -585,10 +631,9 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
       wrapText(`Kunde: ${order.kunde_name || "Gast"}`),
       wrapText(`Abholzeit: ${order.abholzeit || order.abholwunsch || "-"}`),
       DIVIDER,
-      wrapText(order.artikel || ""),
-      order.hinweis ? wrapText(`Hinweis: ${order.hinweis}`) : "",
+      items,
       DIVIDER,
-      wrapText(`GESAMT: ${order.gesamtpreis || "-"}`),
+      twoColumns("GESAMT", order.gesamtpreis || "-"),
       "\n\n\n"
     ].filter(Boolean).join("\n");
   }
@@ -629,6 +674,7 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
             <button type="button" class="btn-accept" data-action="accept">Annehmen</button>
             <button type="button" class="btn-ready" data-action="ready">Abholbereit</button>
             <button type="button" class="btn-reject" data-action="reject">Ablehnen</button>
+            <button type="button" class="btn ghost" data-action="print">Drucken</button>
           </div>
         </div>
       `;
@@ -645,6 +691,11 @@ html[data-theme="light"] .field-error { color: #b91c1c; }
       function setButtonsLocked(locked) {
         actionButtons.forEach((b) => { b.disabled = locked; });
       }
+
+      card.querySelector('[data-action="print"]').addEventListener("click", () => {
+        const order = orders.find((o) => o.id === id);
+        if (order) printOrder(order);
+      });
 
       card.querySelector('[data-action="accept"]').addEventListener("click", async () => {
         setButtonsLocked(true);
